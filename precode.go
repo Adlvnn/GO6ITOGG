@@ -1,9 +1,10 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
-
+    "bytes"
 	"github.com/go-chi/chi/v5"
 )
 
@@ -39,15 +40,68 @@ var tasks = map[string]Task{
 	},
 }
 
-// Ниже напишите обработчики для каждого эндпоинта
-// ...
+func Getfunk(w http.ResponseWriter, r *http.Request) { // Ниже напишите обработчики для каждого эндпоинта
+    resp, err := json.Marshal(tasks)
+    if err != nil {
+		http.Error(w, err.Error(),http.StatusInternalServerError)
+	    return
+	}
+	
+    w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	w.Write(resp)
+}
+func Postfunk(w http.ResponseWriter, r *http.Request) {
+	var buf bytes.Buffer
+	var tak Task
+	_, err := buf.ReadFrom(r.Body)
+	if err != nil{
+		http.Error(w,err.Error(),http.StatusBadRequest)
+		return
+	}
+    err = json.Unmarshal(buf.Bytes(), &tak)
+	if err != nil {
+		http.Error(w,err.Error(),http.StatusBadRequest)
+	    return
+	}
+	tasks[tak.ID] = tak
 
+    w.Header().Set("Content-Type", "application/json")
+    w.WriteHeader(http.StatusCreated)
+}
+func Getfunkid(w http.ResponseWriter, r *http.Request) {
+	id := chi.URLParam(r, "id")
+	tak, ok := tasks[id]
+    if !ok {
+        http.Error(w, "netu", http.StatusBadRequest)
+	    return
+	}
+	resp, err := json.Marshal(tak)
+	if err!=nil {
+        http.Error(w,err.Error(),http.StatusBadRequest)
+	    return
+	}
+	w.Header().Set("Content-Type", "application/json")
+    w.WriteHeader(http.StatusOK)
+    w.Write(resp)
+}
+func GetfunkDeleteid(w http.ResponseWriter, r *http.Request) {
+	id := chi.URLParam(r, "id")
+	if _, ok := tasks[id]; !ok {
+        http.Error(w, "netu", http.StatusBadRequest)
+        return
+    }
+
+    delete(tasks, id)    
+    w.WriteHeader(http.StatusOK)
+}
 func main() {
 	r := chi.NewRouter()
 
-	// здесь регистрируйте ваши обработчики
-	// ...
-
+	r.Get("/tasks", Getfunk)/// здесь регистрируйте ваши обработчики
+	r.Post("/tasks", Postfunk)
+    r.Get("/tasks/{id}", Getfunkid)
+	r.Delete("/tasks/{id}", GetfunkDeleteid)
 	if err := http.ListenAndServe(":8080", r); err != nil {
 		fmt.Printf("Ошибка при запуске сервера: %s", err.Error())
 		return
